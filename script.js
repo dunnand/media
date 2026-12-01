@@ -5,7 +5,7 @@
 // ── Version / CDN cache buster ───────────────────────────────
 // When this value changes, users are auto-redirected to a URL
 // the CDN has never cached, forcing a fully fresh load.
-const APP_VERSION = '20261124a';
+const APP_VERSION = '20261201a';
 (function() {
   try {
     const k = 'hm_version';
@@ -12099,12 +12099,12 @@ function renderDashboard() {
         <div class="db-stats">
           <div class="db-stat"><span class="db-stat-num">${entries.length}</span><span>IASB entries</span></div>
           <div class="db-stat"><span class="db-stat-num" style="color:var(--success)">${submitted}</span><span>submitted to portal</span></div>
-          <div class="db-stat"><span class="db-stat-num" style="color:var(--radio)">${plans.length}</span><span>talk show plans</span></div>
+          ${SHOW_TALK_SHOW_PLANS ? `<div class="db-stat"><span class="db-stat-num" style="color:var(--radio)">${plans.length}</span><span>talk show plans</span></div>` : ''}
           <div class="db-stat"><span class="db-stat-num" style="color:${openCrewCount ? 'var(--live)' : 'var(--success)'}">${openCrewCount}</span><span>broadcasts need crew</span></div>
         </div>
       </div>
 
-      <section class="card db-section" style="padding:14px 20px">
+      ${!SHOW_FIREBASE_USAGE ? '' : `<section class="card db-section" style="padding:14px 20px">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
           <h3 style="margin:0;font-size:0.9rem">Firebase Usage <span style="font-size:0.75rem;font-weight:400;color:var(--dim)">— today, this browser</span></h3>
           <a href="https://console.firebase.google.com/project/audioaficionados-21ba0/firestore" target="_blank" style="font-size:0.78rem;color:var(--accent);text-decoration:none">Full usage ↗</a>
@@ -12120,9 +12120,10 @@ function renderDashboard() {
           </div>
         </div>
         ${readPct >= 80 || writePct >= 80 ? `<p style="margin:10px 0 0;font-size:0.8rem;color:var(--error)">⚠️ Approaching daily limit — consider upgrading to Firebase Blaze plan.</p>` : ''}
-      </section>
+      </section>`}
 
       ${(() => {
+        if (!SHOW_BELLRINGERS) return '';
         const dbBrClass = S.dbBrClass || 'radio';
         const classOptions = Object.entries(BELLRINGER_CLASSES).map(([k, c]) =>
           `<option value="${k}" ${k === dbBrClass ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
@@ -12172,7 +12173,7 @@ function renderDashboard() {
         `<div class="db-iasb-list">${iasbSection}</div>`
       )}
 
-      ${dbSec('plans',
+      ${!SHOW_TALK_SHOW_PLANS ? '' : dbSec('plans',
         `<h2>Talk Show Plans</h2>`,
         `<button class="btn-secondary" id="db-refresh-plans" style="font-size:0.8rem">Refresh</button>`,
         `<div class="db-plans-list" id="db-plans-list">${plansSection}</div>`
