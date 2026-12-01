@@ -944,6 +944,33 @@ details[open] .shot-cat-summary::before { transform: rotate(90deg); }
 .crew-history-table td.ch-total-num { font-weight: 800; color: var(--live); }
 .crew-history-table th.ch-total-col { color: var(--live); }
 .crew-history-table tbody tr:hover { background: var(--surface2); }
+.ch-next { color: #38bdf8; font-weight: 700; }
+.crew-history-table td.ch-next-cell { color: #38bdf8; font-weight: 800; }
+.ch-stats { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
+.ch-stat {
+  display: flex; flex-direction: column; align-items: center; min-width: 170px; padding: 12px 20px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--dim);
+}
+.ch-stat-num { font-size: 2rem; font-weight: 800; color: var(--text); }
+.ch-heading { margin: 32px 0 10px; font-size: 1.4rem; }
+.ch-legend { margin: 0 0 12px; color: var(--dim); font-size: 0.9rem; }
+.ch-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.ch-game {
+  background: var(--surface); border: 1px solid var(--border); border-left: 5px solid var(--border);
+  border-radius: var(--radius); padding: 14px 16px;
+}
+.ch-game-past { opacity: 0.8; }
+.ch-game-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+.ch-game-title { font-weight: 700; font-size: 1.05rem; }
+.ch-game-date { color: var(--dim); font-size: 0.82rem; }
+.ch-status { font-size: 0.75rem; font-weight: 700; padding: 3px 9px; border-radius: 10px; white-space: nowrap; border: 1px solid currentColor; }
+.ch-status-done { color: var(--dim); }
+.ch-status-open { color: #f59e0b; }
+.ch-status-full { color: var(--success); }
+.ch-game-role { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-top: 1px solid var(--border); font-size: 0.9rem; }
+.ch-game-role span { color: var(--dim); }
+.ch-game-role em { color: var(--dim); font-style: normal; }
+.ch-game-role em.ch-open-role { color: #f59e0b; font-weight: 700; }
 .roster-depth-heading:first-child { margin-top: 0; }
 .roster-depth-table td.depth-starter, .roster-depth-table td.depth-backup { white-space: nowrap; }
 .depth-st-players { display: flex; gap: 14px; flex-wrap: wrap; }

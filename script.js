@@ -5,7 +5,7 @@
 // ── Version / CDN cache buster ───────────────────────────────
 // When this value changes, users are auto-redirected to a URL
 // the CDN has never cached, forcing a fully fresh load.
-const APP_VERSION = '20261201a';
+const APP_VERSION = '20261201b';
 (function() {
   try {
     const k = 'hm_version';
@@ -9945,19 +9945,70 @@ function renderDepthChartTable() {
 // assigning roles for the next broadcast, how many times each student has
 // already worked each position. Live via onSnapshot on hm_broadcasts so it
 // updates the moment roles are saved anywhere else in the app.
-function computeCrewHistoryCounts() {
+// Splits broadcasts into already-happened and upcoming by local date.
+// Today's broadcast counts as upcoming until the day is over.
+function crewHistorySplit() {
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const all = noBbScrimmages(S.crewHistoryBroadcasts || S.broadcasts || []).filter(b => b.date);
+  return {
+    past:     all.filter(b => b.date <  today).sort((a, b) => b.date.localeCompare(a.date)),
+    upcoming: all.filter(b => b.date >= today).sort((a, b) => a.date.localeCompare(b.date)),
+  };
+}
+
+// Per student: how many times they've worked each position (done) and how many
+// times they're assigned to it on a future broadcast (next).
+function computeCrewHistoryCounts(split) {
   const counts = {};
-  (S.crewHistoryBroadcasts || S.broadcasts || []).forEach(b => {
-    const roles = b.roles || {};
-    LIVE_ROLES.forEach(role => {
-      const name = (roles[role] || '').trim();
-      if (!name) return;
-      if (!counts[name]) counts[name] = { total: 0 };
-      counts[name][role] = (counts[name][role] || 0) + 1;
-      counts[name].total += 1;
+  [['done', split.past], ['next', split.upcoming]].forEach(([when, list]) => {
+    list.forEach(b => {
+      const roles = b.roles || {};
+      LIVE_ROLES.forEach(role => {
+        const name = (roles[role] || '').trim();
+        if (!name) return;
+        if (!counts[name]) counts[name] = { done: 0, next: 0, roles: {} };
+        const cell = counts[name].roles[role] || (counts[name].roles[role] = { done: 0, next: 0, games: [] });
+        cell[when] += 1;
+        cell.games.push(`${when === 'done' ? 'Worked' : 'Upcoming'}: ${fmtDate(b.date)} — ${b.title}`);
+        counts[name][when] += 1;
+      });
     });
   });
   return counts;
+}
+
+function renderCrewHistoryBroadcast(b, isPast) {
+  const et = EVENT_TYPES[b.type] || EVENT_TYPES.other;
+  const roles = b.roles || {};
+  const bRoles = rolesForType(b.type);
+  // Also show anyone saved under a position this broadcast type no longer lists
+  const shown = LIVE_ROLES.filter(r => bRoles.includes(r) || (roles[r] || '').trim());
+  const filled = bRoles.filter(r => (roles[r] || '').trim()).length;
+  const open = bRoles.length - filled;
+  const status = isPast
+    ? `<span class="ch-status ch-status-done">✓ Happened</span>`
+    : open
+      ? `<span class="ch-status ch-status-open">${open} open</span>`
+      : `<span class="ch-status ch-status-full">Fully crewed</span>`;
+  return `
+    <div class="ch-game${isPast ? ' ch-game-past' : ''}" style="border-left-color:${et.color}">
+      <div class="ch-game-head">
+        <div>
+          <div class="ch-game-title">${esc(b.title)}</div>
+          <div class="ch-game-date">${fmtDate(b.date)} · ${esc(et.label)} · ${filled}/${bRoles.length} filled</div>
+        </div>
+        ${status}
+      </div>
+      <div class="ch-game-roles">
+        ${shown.map(r => {
+          const name = (roles[r] || '').trim();
+          return `<div class="ch-game-role"><span>${esc(r)}</span>${name
+            ? `<strong>${esc(name)}</strong>`
+            : `<em class="${isPast ? '' : 'ch-open-role'}">${isPast ? '—' : 'Open'}</em>`}</div>`;
+        }).join('')}
+      </div>
+    </div>`;
 }
 
 function renderCrewHistoryBoard() {
@@ -9966,24 +10017,30 @@ function renderCrewHistoryBoard() {
       <a href="?" class="ib-board-exit" title="Exit">⤺ Exit</a>
       <div class="ib-board-header">
         <h1>🎬 Crew Assignment History</h1>
-        <p>How many times each student has worked each position so far.</p>
+        <p>Who has worked each position, and who is assigned to upcoming broadcasts.</p>
       </div>
       <div id="crew-history-wrap">${renderCrewHistoryTable()}</div>
     </div>`;
 }
 
 function renderCrewHistoryTable() {
-  const counts = computeCrewHistoryCounts();
-  const names = Object.keys(counts).sort((a, b) => counts[b].total - counts[a].total || a.localeCompare(b));
-  if (!names.length) return `<div class="roster-empty">No crew assignments recorded yet.</div>`;
-  return `
+  const split = crewHistorySplit();
+  const counts = computeCrewHistoryCounts(split);
+  const total = n => counts[n].done + counts[n].next;
+  const names = Object.keys(counts).sort((a, b) => counts[b].done - counts[a].done || total(b) - total(a) || a.localeCompare(b));
+  const needCrew = split.upcoming.filter(b => rolesForType(b.type).some(r => !((b.roles || {})[r] || '').trim())).length;
+  const stat = (num, label) => `<div class="ch-stat"><span class="ch-stat-num">${num}</span><span>${label}</span></div>`;
+
+  const table = names.length ? `
     <div class="crew-history-scroll">
       <table class="roster-table crew-history-table">
         <thead>
           <tr>
             <th class="ch-name-col">Student</th>
             ${LIVE_ROLES.map(r => `<th>${esc(r)}</th>`).join('')}
-            <th class="ch-total-col">Total</th>
+            <th class="ch-total-col">Worked</th>
+            <th>Upcoming</th>
+            <th>Total</th>
           </tr>
         </thead>
         <tbody>
@@ -9991,14 +10048,35 @@ function renderCrewHistoryTable() {
           <tr>
             <td class="ch-name-col">${esc(name)} <button class="ch-edit-btn" data-ch-rename="${esc(name)}" title="Rename / merge this name">✏️</button></td>
             ${LIVE_ROLES.map(r => {
-              const n = counts[name][r] || 0;
-              return `<td class="ch-count-cell${n ? '' : ' ch-count-zero'}">${n || '—'}</td>`;
+              const c = counts[name].roles[r];
+              if (!c) return `<td class="ch-count-cell ch-count-zero">—</td>`;
+              return `<td class="ch-count-cell" title="${esc(c.games.join('\n'))}">${c.done || ''}${c.next ? ` <span class="ch-next">+${c.next}</span>` : ''}</td>`;
             }).join('')}
-            <td class="ch-total-col ch-total-num">${counts[name].total}</td>
+            <td class="ch-total-col ch-total-num">${counts[name].done}</td>
+            <td class="ch-count-cell${counts[name].next ? ' ch-next-cell' : ' ch-count-zero'}">${counts[name].next || '—'}</td>
+            <td class="ch-count-cell">${total(name)}</td>
           </tr>`).join('')}
         </tbody>
       </table>
-    </div>`;
+    </div>` : `<div class="roster-empty">No crew assignments recorded yet.</div>`;
+
+  const list = (items, isPast) => items.length
+    ? `<div class="ch-games">${items.map(b => renderCrewHistoryBroadcast(b, isPast)).join('')}</div>`
+    : `<div class="roster-empty">${isPast ? 'No past broadcasts yet.' : 'No upcoming broadcasts scheduled.'}</div>`;
+
+  return `
+    <div class="ch-stats">
+      ${stat(split.past.length, 'already happened')}
+      ${stat(split.upcoming.length, 'upcoming')}
+      ${stat(needCrew, 'upcoming need crew')}
+    </div>
+    <h2 class="ch-heading">Student Totals</h2>
+    <p class="ch-legend">White number = times worked. <span class="ch-next">+number</span> = upcoming assignments. Hover over a number to see which games.</p>
+    ${table}
+    <h2 class="ch-heading">📅 Upcoming Broadcasts (${split.upcoming.length})</h2>
+    ${list(split.upcoming, false)}
+    <h2 class="ch-heading">✓ Already Happened (${split.past.length})</h2>
+    ${list(split.past, true)}`;
 }
 
 // Rename a student everywhere they're assigned (teacher PIN required — this
@@ -12096,6 +12174,7 @@ function renderDashboard() {
     <div class="class-page">
       <div class="db-header">
         <h1>Teacher Dashboard</h1>
+        <a href="?board=crew-history" target="_blank" class="btn-primary" style="text-decoration:none;font-size:0.85rem;padding:8px 14px">🎬 Open Crew History Board</a>
         <div class="db-stats">
           <div class="db-stat"><span class="db-stat-num">${entries.length}</span><span>IASB entries</span></div>
           <div class="db-stat"><span class="db-stat-num" style="color:var(--success)">${submitted}</span><span>submitted to portal</span></div>
